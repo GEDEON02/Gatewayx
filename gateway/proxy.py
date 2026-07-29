@@ -2,53 +2,71 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from fastapi import HTTPException, Request, Response, status
 import httpx
 
 from gateway.config import settings
-from gateway.load_balancer import load_balancer
-from gateway.logger import get_logger
-from gateway.service_registry import service_registry
 
-logger = get_logger(__name__)
+HOP_BY_HOP_HEADERS = {
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+    "host",
+}
 
 
-async def forward_request(request: Request, service_name: str, path: str) -> Response:
-    """Forward an incoming request to a selected service instance."""
-    if not service_registry.has_service(service_name):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown service")
+def _filter_headers(headers: Mapping[str, str]) -> dict[str, str]:
+    """Remove hop-by-hop headers before forwarding or returning responses."""
+    return {key: value for key, value in headers.items() if key.lower() not in HOP_BY_HOP_HEADERS}
 
-    instances = service_registry.get_service_instances(service_name)
-    if not instances:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"No instances configured for service '{service_name}'",
-        )
 
-    target_base_url = load_balancer.select_instance(service_name, instances)
-    target_url = f"{target_base_url.rstrip('/')}/{path.lstrip('/')}"
+def build_http_client() -> httpx.AsyncClient:
+    """Build an HTTPX client configured with gateway request timeouts."""
+    timeout = httpx.Timeout(timeout=settings.request_timeout_seconds)
+    return httpx.AsyncClient(timeout=timeout)
 
-    headers = dict(request.headers)
-    headers.pop("host", None)
+
+async def forward_request(request: Request, target_url: str) -> Response:
+    """Forward an incoming request to a resolved upstream URL."""
+    request_headers = _filter_headers(request.headers)
+    request_body = await request.body()
 
     try:
-        async with httpx.AsyncClient(timeout=settings.request_timeout_seconds) as client:
+        async with build_http_client() as client:
             upstream_response = await client.request(
                 method=request.method,
                 url=target_url,
-                headers=headers,
+                headers=request_headers,
                 params=request.query_params,
-                content=await request.body(),
+                content=request_body,
             )
-    except httpx.HTTPError as exc:
-        logger.exception("Upstream request failed for %s: %s", target_url, exc)
+    except httpx.TimeoutException as exc:
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail="Upstream service timed out",
+        ) from exc
+    except (httpx.ConnectError, httpx.NetworkError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Upstream service unavailable",
+        ) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Gateway request forwarding failed",
         ) from exc
 
     return Response(
         content=upstream_response.content,
         status_code=upstream_response.status_code,
-        headers={k: v for k, v in upstream_response.headers.items() if k.lower() != "transfer-encoding"},
+        headers=_filter_headers(upstream_response.headers),
     )

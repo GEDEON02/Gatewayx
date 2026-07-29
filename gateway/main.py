@@ -6,10 +6,9 @@ from fastapi import FastAPI
 
 from gateway.config import settings
 from gateway.health import router as health_router
-from gateway.middleware import RequestLoggingMiddleware
 from gateway.router import router as proxy_router
 
 app = FastAPI(title=settings.app_name, version=settings.app_version)
-app.add_middleware(RequestLoggingMiddleware)
+# TODO(Phase 3): Add request logging middleware around the proxy pipeline.
 app.include_router(health_router)
 app.include_router(proxy_router)
