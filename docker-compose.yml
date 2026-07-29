@@ -1,0 +1,46 @@
+version: "3.9"
+
+services:
+  gateway:
+    image: python:3.12-slim
+    container_name: gateway
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: sh -c "pip install -r requirements.txt && uvicorn gateway.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    depends_on:
+      - user_service
+      - product_service
+      - order_service
+
+  user_service:
+    image: python:3.12-slim
+    container_name: user_service
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: sh -c "pip install -r requirements.txt && uvicorn services.user_service.main:app --host 0.0.0.0 --port 8001"
+    ports:
+      - "8001:8001"
+
+  product_service:
+    image: python:3.12-slim
+    container_name: product_service
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: sh -c "pip install -r requirements.txt && uvicorn services.product_service.main:app --host 0.0.0.0 --port 8002"
+    ports:
+      - "8002:8002"
+
+  order_service:
+    image: python:3.12-slim
+    container_name: order_service
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: sh -c "pip install -r requirements.txt && uvicorn services.order_service.main:app --host 0.0.0.0 --port 8003"
+    ports:
+      - "8003:8003"
