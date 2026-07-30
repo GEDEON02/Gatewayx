@@ -17,22 +17,27 @@ class Settings:
     jwt_algorithm: str = os.getenv("GATEWAY_JWT_ALGORITHM", "HS256")
     request_log_file_path: str = os.getenv("GATEWAY_LOG_FILE", "gateway.log")
     request_timeout_seconds: float = float(os.getenv("GATEWAY_TIMEOUT_SECONDS", "10"))
+    
+    # Phase 5 Configuration
+    rate_limit: int = int(os.getenv("GATEWAY_RATE_LIMIT", "100"))
+    rate_window_seconds: int = int(os.getenv("GATEWAY_RATE_WINDOW", "60"))
+    health_check_interval_seconds: int = int(os.getenv("GATEWAY_HEALTH_CHECK_INTERVAL", "10"))
+
     services: Dict[str, Dict[str, Any]] = field(
         default_factory=lambda: {
             "user": {
-                "base_url": os.getenv("USER_SERVICE_URL", "http://user_service:8001"),
+                "instances": [os.getenv("USER_SERVICE_URL", "http://localhost:8001")],
                 "enabled": os.getenv("USER_SERVICE_ENABLED", "true").lower() == "true",
             },
             "product": {
-                "base_url": os.getenv("PRODUCT_SERVICE_URL", "http://product_service:8002"),
+                "instances": [os.getenv("PRODUCT_SERVICE_URL", "http://localhost:8002")],
                 "enabled": os.getenv("PRODUCT_SERVICE_ENABLED", "true").lower() == "true",
             },
             "order": {
-                "base_url": os.getenv("ORDER_SERVICE_URL", "http://order_service:8003"),
+                "instances": [os.getenv("ORDER_SERVICE_URL", "http://localhost:8003")],
                 "enabled": os.getenv("ORDER_SERVICE_ENABLED", "true").lower() == "true",
             },
         }
     )
-
 
 settings = Settings()

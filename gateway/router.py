@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from gateway.proxy import forward_request
 from gateway.service_registry import service_registry
+from gateway.load_balancer import load_balancer, NoHealthyInstancesError
 
 router = APIRouter(prefix="/api", tags=["proxy"])
 
@@ -26,16 +27,18 @@ def resolve_target_url(service_name: str, path: str) -> str:
     if service is None or not service.enabled:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown service")
 
-    # TODO(Phase 3): Integrate service health checks before selecting an upstream service.
-    # TODO(Phase 3): Select service instances through a load-balancing policy.
-    target_base_url = service.base_url
+    healthy_instances = service.get_healthy_instances()
+    try:
+        target_base_url = load_balancer.select_instance(service_name, healthy_instances)
+    except NoHealthyInstancesError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Service unavailable (no healthy instances)")
+
     return f"{target_base_url.rstrip('/')}/{path.lstrip('/')}"
 
 
 @router.api_route("/{service_name}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
 async def proxy_to_service(request: Request, service_name: str, path: str) -> Response:
     """Proxy endpoint that forwards requests to backend services."""
-    # TODO(Phase 3): Apply rate limiting before forwarding requests.
     target_url = resolve_target_url(service_name=service_name, path=path)
     return await forward_request(request=request, target_url=target_url)
 

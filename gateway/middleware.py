@@ -11,9 +11,26 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
 from gateway.auth import decode_jwt_token, extract_bearer_token
+from gateway.limiter import RateLimitExceeded, rate_limiter
 from gateway.logger import RequestLogEntry, get_request_logger
 
 PUBLIC_PATHS = {"/health", "/login"}
+
+
+class RateLimitingMiddleware(BaseHTTPMiddleware):
+    """Applies rate limiting to incoming requests."""
+
+    async def dispatch(self, request: Request, call_next) -> Response:  # type: ignore[override]
+        client_ip = request.client.host if request.client else "127.0.0.1"
+        try:
+            rate_limiter.allow_request(client_ip)
+        except RateLimitExceeded as exc:
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content={"detail": str(exc)},
+                headers={"Retry-After": str(exc.retry_after)},
+            )
+        return await call_next(request)
 
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
