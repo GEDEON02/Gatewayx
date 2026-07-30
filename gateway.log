@@ -1,0 +1,2 @@
+{"timestamp":"2026-07-30T18:24:56.770282+00:00","request_id":"04a2502e-05aa-41bf-ab28-cc0b15b25a7b","method":"GET","path":"/health","client_ip":"testclient","query_params":{},"target_service":null,"status_code":200,"processing_time_ms":1.01}
+{"timestamp":"2026-07-30T18:25:41.967300+00:00","request_id":"21ed42d0-6f88-4e26-8b7b-54ef4af8f65d","method":"GET","path":"/health","client_ip":"testclient","query_params":{},"target_service":null,"status_code":200,"processing_time_ms":1.29}

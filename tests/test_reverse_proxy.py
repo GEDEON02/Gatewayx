@@ -30,7 +30,7 @@ def gateway_client() -> Iterator[TestClient]:
 def restore_service_registry() -> Iterator[None]:
     """Reset service registry mappings after each test."""
     original_services = {
-        service.name: {"base_url": service.base_url, "enabled": service.enabled}
+        service.name: {"instances": [inst.base_url for inst in service.instances], "enabled": service.enabled}
         for service in service_registry.get_all_services()
     }
     yield
