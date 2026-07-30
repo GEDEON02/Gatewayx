@@ -189,37 +189,64 @@ Centralizing authentication:
 - RBAC
 - API Keys
 
-## Project layout
+## Phase 6 – Rate Limiting
 
-```text
-gateway-project/
+### Overview
 
-gateway/
-    main.py
-    config.py
-    router.py
-    proxy.py
-    auth.py
-    middleware.py
-    limiter.py
-    logger.py
-    load_balancer.py
-    health.py
-    service_registry.py
+Implemented middleware-based rate limiting to protect backend services from excessive requests.
 
-services/
-    user_service/
-    product_service/
-    order_service/
+### Features
 
-tests/
-docs/
+- Per-client IP rate limiting
+- Configurable request limit and time window
+- HTTP 429 responses with `Retry-After` header
+- Modular design for future Redis integration
 
-requirements.txt
-docker-compose.yml
-README.md
-```
+### Future Scope
 
+- Redis-backed distributed rate limiting
+- Token Bucket / Sliding Window algorithms
+
+## Phase 7 – Load Balancing & Health Monitoring
+
+### Overview
+
+Implemented Round Robin load balancing with background health monitoring to improve availability and fault tolerance.
+
+### Features
+
+- Round Robin request distribution
+- Multiple service instances
+- Periodic `/health` checks
+- Automatic unhealthy instance detection
+- HTTP 503 when no healthy instances are available
+
+### Future Scope
+
+- Weighted Round Robin
+- Circuit Breaker
+- Service Discovery
+# Current Project Status
+
+## Implemented Features
+
+- Reverse Proxy
+- Dynamic Routing
+- Service Registry
+- JWT Authentication
+- Request Logging
+- Rate Limiting
+- Round Robin Load Balancing
+- Background Health Monitoring
+
+## Planned Features
+
+- Docker Deployment
+- Docker Compose
+- Redis-backed Rate Limiting
+- PostgreSQL Log Persistence
+- API Key Authentication
+- Metrics & Monitoring
 ## Run locally
 
 ```bash
