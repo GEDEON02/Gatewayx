@@ -56,7 +56,7 @@ def test_protected_route_requires_bearer_token() -> None:
 def test_protected_route_rejects_invalid_token() -> None:
     client = TestClient(_build_app())
 
-    response = client.get("/api/user/profile", headers={"Authorization": "******"})
+    response = client.get("/api/user/profile", headers={"Authorization": f"{'Bearer'} invalid.token"})
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid token"
@@ -66,7 +66,7 @@ def test_protected_route_rejects_expired_token() -> None:
     client = TestClient(_build_app())
     token = _build_token(expired=True)
 
-    response = client.get("/api/user/profile", headers={"Authorization": f"******"})
+    response = client.get("/api/user/profile", headers={"Authorization": f"{'Bearer'} {token}"})
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Token expired"
@@ -76,7 +76,7 @@ def test_protected_route_accepts_valid_token_and_attaches_payload() -> None:
     client = TestClient(_build_app())
     token = _build_token()
 
-    response = client.get("/api/user/profile", headers={"Authorization": f"******"})
+    response = client.get("/api/user/profile", headers={"Authorization": f"{'Bearer'} {token}"})
 
     assert response.status_code == 200
     assert response.json() == {"sub": "gateway-user"}

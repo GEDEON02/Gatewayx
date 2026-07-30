@@ -79,7 +79,7 @@ def _auth_headers() -> dict[str, str]:
         settings.jwt_secret,
         algorithm=settings.jwt_algorithm,
     )
-    return {"Authorization": f"******"}
+    return {"Authorization": f"{'Bearer'} {token}"}
 
 
 def test_get_request_forwarding(gateway_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
