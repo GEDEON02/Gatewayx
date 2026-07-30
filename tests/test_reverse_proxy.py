@@ -26,9 +26,12 @@ def gateway_client() -> Iterator[TestClient]:
 @pytest.fixture(autouse=True)
 def restore_service_registry() -> Iterator[None]:
     """Reset service registry mappings after each test."""
-    original_map = dict(service_registry._service_map)
+    original_services = {
+        service.name: {"base_url": service.base_url, "enabled": service.enabled}
+        for service in service_registry.get_all_services()
+    }
     yield
-    service_registry._service_map = original_map
+    service_registry.replace_services(original_services)
 
 
 def _build_backend_app() -> FastAPI:
@@ -70,7 +73,7 @@ def _patch_backend_client(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> None
 def test_get_request_forwarding(gateway_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     backend_app = _build_backend_app()
     _patch_backend_client(monkeypatch, backend_app)
-    service_registry._service_map = {"user": ["http://backend"]}
+    service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
     response = gateway_client.get("/api/user/health", headers={"x-trace-id": "trace-123"})
 
@@ -87,7 +90,7 @@ def test_get_request_forwarding(gateway_client: TestClient, monkeypatch: pytest.
 def test_post_request_forwarding(gateway_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     backend_app = _build_backend_app()
     _patch_backend_client(monkeypatch, backend_app)
-    service_registry._service_map = {"user": ["http://backend"]}
+    service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
     payload = {"name": "Alice"}
     response = gateway_client.post("/api/user/users", json=payload)
@@ -101,7 +104,7 @@ def test_post_request_forwarding(gateway_client: TestClient, monkeypatch: pytest
 def test_query_parameter_forwarding(gateway_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     backend_app = _build_backend_app()
     _patch_backend_client(monkeypatch, backend_app)
-    service_registry._service_map = {"user": ["http://backend"]}
+    service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
     response = gateway_client.get("/api/user/search", params={"q": "alice", "limit": "2"})
 
@@ -110,7 +113,7 @@ def test_query_parameter_forwarding(gateway_client: TestClient, monkeypatch: pyt
 
 
 def test_unknown_service_returns_404(gateway_client: TestClient) -> None:
-    service_registry._service_map = {"user": ["http://backend"]}
+    service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
     response = gateway_client.get("/api/unknown/health")
 
@@ -127,9 +130,18 @@ def test_backend_unavailable_returns_503(gateway_client: TestClient, monkeypatch
         return httpx.AsyncClient(transport=transport)
 
     monkeypatch.setattr(proxy_module, "build_http_client", _build_unavailable_client)
-    service_registry._service_map = {"user": ["http://backend"]}
+    service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
     response = gateway_client.get("/api/user/health")
 
     assert response.status_code == 503
     assert response.json()["detail"] == "Upstream service unavailable"
+
+
+def test_malformed_route_returns_400(gateway_client: TestClient) -> None:
+    service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
+
+    response = gateway_client.get("/api/user")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Malformed route"

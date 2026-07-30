@@ -21,6 +21,107 @@ In this project, the gateway receives requests on:
 The router resolves the target service from the service registry, builds the upstream URL, and delegates forwarding to the proxy module.  
 The proxy module forwards the original HTTP method, path, query parameters, headers (excluding hop-by-hop headers), and body with HTTPX, then returns the upstream status code, response headers, and response body back to the client.
 
+## Phase 3 – Dynamic Routing
+
+Hardcoded routing does not scale because every new backend service forces application code changes, redeploys, and growing routing conditionals.  
+Phase 3 removes that coupling by introducing a service registry and routing by service metadata instead of hardcoded logic.
+
+### Service registry
+
+The registry is the single source of truth for backend service metadata:
+
+- `name`
+- `base_url`
+- `enabled`
+
+Example registry entries:
+
+- `user -> http://localhost:8001`
+- `product -> http://localhost:8002`
+- `order -> http://localhost:8003`
+
+It exposes helper operations:
+
+- `get_service(name)`
+- `get_all_services()`
+- `service_exists(name)`
+
+### Dynamic routing flow
+
+Incoming route:
+
+- `/api/{service_name}/{path:path}`
+
+Flow:
+
+1. Router parses the service name and downstream path.
+2. Router validates malformed routes and returns `400` when invalid.
+3. Router resolves the service via the service registry.
+4. Unknown or disabled services return `404`.
+5. Router constructs `{base_url}/{path}`.
+6. Proxy forwards the request and returns upstream response data.
+
+### Architecture diagram
+
+```text
+Client
+   │
+   ▼
+Gateway
+   │
+Router
+   │
+Service Registry
+   │
+Proxy
+   │
+Backend Service
+```
+
+### Request lifecycle changes after Phase 3
+
+Before:
+
+- Routing behavior depended on hardcoded or static assumptions in gateway logic.
+
+After:
+
+- Service metadata is centralized in the registry.
+- Router behavior is generic and service-agnostic.
+- Adding a service is now a registry/config update instead of routing code changes.
+
+### Testing performed
+
+- Registry returns expected service metadata.
+- Router constructs expected backend URLs.
+- Unknown services return `404`.
+- Malformed routes return `400`.
+- Multiple services resolve and route correctly.
+- Existing reverse proxy forwarding tests remain green.
+
+### Challenges faced
+
+- Keeping route resolution strict while preserving FastAPI proxy route behavior.
+- Migrating registry structure without breaking existing proxy tests.
+
+### Design decisions
+
+- Preserve strict module boundaries:
+  - `main.py`: endpoint composition only
+  - `router.py`: route parsing, validation, URL resolution
+  - `service_registry.py`: service metadata and lookup operations
+  - `proxy.py`: forwarding only
+- Treat disabled services as non-routable (`404`) for predictable client behavior.
+
+### Future integration points
+
+- TODO pipeline hooks are kept for:
+  - JWT authentication
+  - Logging
+  - Rate limiting
+  - Load balancing
+  - Health-check-aware service selection
+
 ## Project layout
 
 ```text
