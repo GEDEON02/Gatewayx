@@ -113,14 +113,81 @@ After:
   - `proxy.py`: forwarding only
 - Treat disabled services as non-routable (`404`) for predictable client behavior.
 
-### Future integration points
+## Phase 4 – Request Logging
 
-- TODO pipeline hooks are kept for:
-  - JWT authentication
-  - Logging
-  - Rate limiting
-  - Load balancing
-  - Health-check-aware service selection
+### Overview
+
+A centralized request logging mechanism was introduced to capture every request passing through the API Gateway.
+
+Instead of logging inside individual microservices, the gateway records all incoming requests before forwarding them to backend services. This provides a single source of truth for monitoring and debugging.
+
+### Information Logged
+
+- Timestamp
+- Request ID (UUID)
+- HTTP Method
+- Request Path
+- Query Parameters
+- Client IP
+- Target Backend Service
+- Response Status Code
+- Processing Time
+
+### Design Decisions
+
+The logging component has been designed with extensibility in mind. Logs are currently written to a local file, while the architecture allows PostgreSQL persistence to be integrated later without changing the logging interface.
+
+### Why Logging at the Gateway?
+
+Centralized logging simplifies:
+
+- Debugging distributed systems
+- Monitoring request flow
+- Performance analysis
+- Error tracing
+- Future analytics
+
+
+## Phase 5 – JWT Authentication
+
+### Overview
+
+JWT-based authentication was implemented at the API Gateway layer to secure all protected routes.
+
+Instead of validating authentication inside every microservice, the gateway authenticates requests once and forwards only authorized requests to backend services.
+
+### Authentication Flow
+
+Client
+→ API Gateway
+→ JWT Validation
+→ Router
+→ Reverse Proxy
+→ Backend Service
+
+### Features
+
+- Bearer Token validation
+- Signature verification
+- Expiration validation
+- Public route support
+- Protected route enforcement
+
+### Why Authenticate at the Gateway?
+
+Centralizing authentication:
+
+- Reduces duplicated authentication logic
+- Keeps microservices lightweight
+- Provides consistent security policies
+- Simplifies future RBAC implementation
+
+### Future Improvements
+
+- Refresh Tokens
+- OAuth2 Integration
+- RBAC
+- API Keys
 
 ## Project layout
 
