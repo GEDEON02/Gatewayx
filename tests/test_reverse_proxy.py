@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from collections.abc import Iterator
 
 import httpx
+import jwt
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -13,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from gateway.main import app as gateway_app
 from gateway import proxy as proxy_module
+from gateway.config import settings
 from gateway.service_registry import service_registry
 
 
@@ -70,12 +73,24 @@ def _patch_backend_client(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> None
     monkeypatch.setattr(proxy_module, "build_http_client", _build_client)
 
 
+def _auth_headers() -> dict[str, str]:
+    token = jwt.encode(
+        {"sub": "test-user", "exp": datetime.now(UTC) + timedelta(minutes=5)},
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+    return {"Authorization": f"{'Bearer'} {token}"}
+
+
 def test_get_request_forwarding(gateway_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     backend_app = _build_backend_app()
     _patch_backend_client(monkeypatch, backend_app)
     service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
-    response = gateway_client.get("/api/user/health", headers={"x-trace-id": "trace-123"})
+    response = gateway_client.get(
+        "/api/user/health",
+        headers={"x-trace-id": "trace-123", **_auth_headers()},
+    )
 
     assert response.status_code == 200
     assert response.json() == {
@@ -93,7 +108,7 @@ def test_post_request_forwarding(gateway_client: TestClient, monkeypatch: pytest
     service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
     payload = {"name": "Alice"}
-    response = gateway_client.post("/api/user/users", json=payload)
+    response = gateway_client.post("/api/user/users", json=payload, headers=_auth_headers())
 
     assert response.status_code == 200
     assert response.json()["method"] == "POST"
@@ -106,7 +121,7 @@ def test_query_parameter_forwarding(gateway_client: TestClient, monkeypatch: pyt
     _patch_backend_client(monkeypatch, backend_app)
     service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
-    response = gateway_client.get("/api/user/search", params={"q": "alice", "limit": "2"})
+    response = gateway_client.get("/api/user/search", params={"q": "alice", "limit": "2"}, headers=_auth_headers())
 
     assert response.status_code == 200
     assert response.json()["query"] == {"q": "alice", "limit": "2"}
@@ -115,7 +130,7 @@ def test_query_parameter_forwarding(gateway_client: TestClient, monkeypatch: pyt
 def test_unknown_service_returns_404(gateway_client: TestClient) -> None:
     service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
-    response = gateway_client.get("/api/unknown/health")
+    response = gateway_client.get("/api/unknown/health", headers=_auth_headers())
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Unknown service"
@@ -132,7 +147,7 @@ def test_backend_unavailable_returns_503(gateway_client: TestClient, monkeypatch
     monkeypatch.setattr(proxy_module, "build_http_client", _build_unavailable_client)
     service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
-    response = gateway_client.get("/api/user/health")
+    response = gateway_client.get("/api/user/health", headers=_auth_headers())
 
     assert response.status_code == 503
     assert response.json()["detail"] == "Upstream service unavailable"
@@ -141,7 +156,7 @@ def test_backend_unavailable_returns_503(gateway_client: TestClient, monkeypatch
 def test_malformed_route_returns_400(gateway_client: TestClient) -> None:
     service_registry.replace_services({"user": {"base_url": "http://backend", "enabled": True}})
 
-    response = gateway_client.get("/api/user")
+    response = gateway_client.get("/api/user", headers=_auth_headers())
 
     assert response.status_code == 400
     assert response.json()["detail"] == "Malformed route"
