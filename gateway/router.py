@@ -35,7 +35,6 @@ def resolve_target_url(service_name: str, path: str) -> str:
 @router.api_route("/{service_name}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
 async def proxy_to_service(request: Request, service_name: str, path: str) -> Response:
     """Proxy endpoint that forwards requests to backend services."""
-    # TODO(Phase 3): Apply JWT authentication before forwarding requests.
     # TODO(Phase 3): Apply rate limiting before forwarding requests.
     target_url = resolve_target_url(service_name=service_name, path=path)
     return await forward_request(request=request, target_url=target_url)

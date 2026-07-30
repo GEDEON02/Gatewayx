@@ -13,8 +13,9 @@ class Settings:
 
     app_name: str = os.getenv("GATEWAY_APP_NAME", "GatewayX")
     app_version: str = os.getenv("GATEWAY_APP_VERSION", "0.1.0")
-    auth_enabled: bool = os.getenv("GATEWAY_AUTH_ENABLED", "false").lower() == "true"
     jwt_secret: str = os.getenv("GATEWAY_JWT_SECRET", "change-me")
+    jwt_algorithm: str = os.getenv("GATEWAY_JWT_ALGORITHM", "HS256")
+    request_log_file_path: str = os.getenv("GATEWAY_LOG_FILE", "gateway.log")
     request_timeout_seconds: float = float(os.getenv("GATEWAY_TIMEOUT_SECONDS", "10"))
     services: Dict[str, Dict[str, Any]] = field(
         default_factory=lambda: {
